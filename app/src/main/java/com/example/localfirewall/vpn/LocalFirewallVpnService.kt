@@ -131,7 +131,7 @@ class LocalFirewallVpnService : VpnService() {
             while (isActive) {
                 val bytesRead = runCatching { inputStream.read(packetBuffer) }.getOrDefault(-1)
                 if (bytesRead > 0) {
-                    Ipv4PacketParser.parse(packetBuffer, bytesRead)?.let { parsed ->
+                    IpPacketParser.parse(packetBuffer, bytesRead)?.let { parsed ->
                         TrafficMonitorState.recordBlockedPacket(
                             protocol = parsed.protocol,
                             destIp = parsed.destinationIp,
