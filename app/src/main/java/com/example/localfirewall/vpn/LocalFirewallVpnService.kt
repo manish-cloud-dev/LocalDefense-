@@ -81,20 +81,31 @@ class LocalFirewallVpnService : VpnService() {
         }
     }
 
-    private suspend fun configureAndStartTunnel() {
+        private suspend fun configureAndStartTunnel() {
         packetReaderJob?.cancel()
         vpnInterface?.close()
         vpnInterface = null
 
         val blockedApps = FirewallStorage(applicationContext).getBlockedPackagesSnapshot()
-        val tunAddress = InetAddress.getByAddress(byteArrayOf(10, 0, 0, 2))
-        val defaultRoute = InetAddress.getByAddress(byteArrayOf(0, 0, 0, 0))
+
+        // IPv4 sinkhole interface & default route (no CIDR strings)
+        val ipv4Address = InetAddress.getByAddress(byteArrayOf(10, 0, 0, 2))
+        val ipv4DefaultRoute = InetAddress.getByAddress(byteArrayOf(0, 0, 0, 0))
+
+        // IPv6 sinkhole interface (fd00::2) & default route (::) (no CIDR strings)
+        val ipv6Address = InetAddress.getByAddress(
+            byteArrayOf(0xfd.toByte(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)
+        )
+        val ipv6DefaultRoute = InetAddress.getByAddress(ByteArray(16))
 
         val builder = Builder()
             .setSession("LocalFirewall16")
             .setMtu(1500)
-            .addAddress(tunAddress, 32)
-            .addRoute(defaultRoute, 0)
+            .addAddress(ipv4Address, 32)
+            .addRoute(ipv4DefaultRoute, 0)
+            .addAddress(ipv6Address, 128)
+            .addRoute(ipv6DefaultRoute, 0)
+            .setBlocking(true)
 
         if (blockedApps.isEmpty()) {
             // Route only self so no external apps are affected when blocklist is empty
@@ -133,6 +144,7 @@ class LocalFirewallVpnService : VpnService() {
             }
         }
     }
+
 
     private fun stopFirewall() {
         packetReaderJob?.cancel()
